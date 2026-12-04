@@ -17,6 +17,7 @@ use greycard_core::develop::ca::{self, CaFit, CaStats};
 use greycard_core::develop::dehaze::{self, DehazeStats};
 use greycard_core::develop::denoise;
 use greycard_core::develop::local_contrast::{LocalContrastStats, local_contrast};
+use greycard_core::develop::negative::{self, NegativeStats};
 use greycard_core::develop::retouch::Region;
 use greycard_core::develop::sharpen::{
     SharpenOptions, SharpenStats, sharpen_delta, sharpen_with_delta, sharpen_with_mask,
@@ -58,6 +59,7 @@ impl Input {
             Input::Picture { image, meta } => Facts::picture(
                 (image.width, image.height),
                 meta.own_white(),
+                meta.bits,
                 &meta.make,
                 &meta.model,
                 &meta.shot,
@@ -682,6 +684,7 @@ struct Ran {
     filled: Option<Filled>,
     detail: Option<LocalContrastStats>,
     dehaze: Option<DehazeStats>,
+    negative: Option<NegativeStats>,
     sources: Vec<Patch>,
 }
 
@@ -692,6 +695,7 @@ impl Ran {
             filled: walked.filled.clone(),
             detail: walked.detail,
             dehaze: walked.dehaze,
+            negative: walked.negative,
             sources: walked.sources.clone(),
         }
     }
@@ -1519,6 +1523,9 @@ pub struct Walked {
     pub filled: Option<Filled>,
     pub detail: Option<LocalContrastStats>,
     pub dehaze: Option<DehazeStats>,
+    /// The negative conversion's statistics, where the list ran it:
+    /// the base and the black and white it used.
+    pub negative: Option<NegativeStats>,
     pub sharpen: Option<SharpenStats>,
     /// The patches with the sources the retouch chose for them.
     pub sources: Vec<Patch>,
@@ -1973,6 +1980,7 @@ fn attempt(
         filled: ran.filled,
         detail: ran.detail,
         dehaze: ran.dehaze,
+        negative: ran.negative,
         sharpen: None,
         sources: ran.sources,
         unmade: None,
@@ -2713,6 +2721,11 @@ fn cpu_op(
         Stage::LocalContrast(options) => {
             let mut image = owned(working(&mut st.buf));
             walked.detail = Some(local_contrast(&mut image, options, st.meta.clip_level));
+            st.buf = Buf::Working(Arc::new(image));
+        }
+        Stage::Negative(options) => {
+            let mut image = owned(working(&mut st.buf));
+            walked.negative = Some(negative::negative(&mut image, options));
             st.buf = Buf::Working(Arc::new(image));
         }
         Stage::Dehaze(options) => {

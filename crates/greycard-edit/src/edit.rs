@@ -8,8 +8,8 @@ use greycard_core::develop::denoise::{DenoiseOptions, Strength};
 
 use crate::{
     BlackWhite, Camera, Color, Curves, Demosaic, Detail, DisplayCurve, Geometry, Grading, Lens,
-    Light, Loader, LocalWhite, LookLut, Mask, Mixer, Noise, OutputSharpen, Result, Sharpen, Tint,
-    VERSION, WhiteBalance, grain, mask, migrate, retouch, vignette,
+    Light, Loader, LocalWhite, LookLut, Mask, Mixer, Negative, Noise, OutputSharpen, Result,
+    Sharpen, Tint, VERSION, WhiteBalance, grain, mask, migrate, retouch, vignette,
 };
 
 /// A development, described.
@@ -63,6 +63,13 @@ pub struct Edit {
     /// global color, before the curves and the grading. Global: a
     /// mask carries a look, and a picture is mono or it is not.
     pub bw: BlackWhite,
+    /// The conversion of a film negative into a positive, in the
+    /// engine's Negative stage, after the lens and before the tone
+    /// tools. Global, like the black and white. Left out of a
+    /// sidecar at its default, so every sidecar and develop key
+    /// written before it is unchanged.
+    #[serde(default, skip_serializing_if = "Negative::is_default")]
+    pub negative: Negative,
     /// Color grading by lightness, after the curves, with them.
     pub grading: Grading,
     /// A tint toward one hue, in the same Oklab pass, last in it.
@@ -634,6 +641,7 @@ impl Default for Edit {
             mixer: Mixer::default(),
             color: Color::default(),
             bw: BlackWhite::default(),
+            negative: Negative::default(),
             grading: Grading::default(),
             tint: Tint::default(),
             look_lut: LookLut::default(),

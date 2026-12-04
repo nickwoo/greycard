@@ -862,3 +862,258 @@ export component DemosaicSection inherits Section {
         wrap: word-wrap;
     }
 }
+
+// The film negative's conversion into a positive, off by default:
+// the film type, the sampled base and how it was got, the
+// conversion exposure, the per-channel balance in stops, and the
+// black and white points in density, measured from the frame while
+// Auto is on. Global only, like the black and white: a mask does
+// not carry a Negative look.
+export component NegativeSection inherits Section {
+    in-out property <bool> collapsed-negative;
+    in-out property <bool> negative-enabled;
+    in-out property <string> negative-film-type;
+    in-out property <float> negative-base-r;
+    in-out property <float> negative-base-g;
+    in-out property <float> negative-base-b;
+    in-out property <string> negative-base-source;
+    in property <color> negative-base-color;
+    in-out property <float> negative-exposure;
+    in-out property <float> negative-balance-r;
+    in-out property <float> negative-balance-g;
+    in-out property <float> negative-balance-b;
+    in-out property <float> negative-black;
+    in-out property <float> negative-white;
+    in-out property <bool> negative-auto-black-white;
+    in-out property <string> picking;
+    callback pick-started(string);
+    callback develop-changed();
+    callback apply-to-roll();
+
+    title: @tr("NEGATIVE");
+    icon: @image-url("../icons/film.svg");
+    collapsed <=> root.collapsed-negative;
+    switchable: true;
+    on <=> root.negative-enabled;
+    switched => { root.develop-changed(); }
+    film-type-choice := Segmented {
+        // The panel's Tab is the window's: no stop here.
+        tab-stop: false;
+        name: @tr("Film type");
+        options: ["color-negative", "black-white-negative", "slide"];
+        labels: [@tr("Color negative"), @tr("Black and white negative"), @tr("Slide")];
+        enabled: root.negative-enabled;
+        current <=> root.negative-film-type;
+        selected(v) => { root.develop-changed(); }
+    }
+    if root.negative-film-type == "slide": Text {
+        text: @tr("A slide is shown as it is.");
+        color: Theme.text-secondary;
+        font-size: Theme.font-sm;
+        wrap: word-wrap;
+    }
+    // The base the conversion subtracts, and how it was got.
+    base-row := HorizontalLayout {
+        spacing: Theme.space-2;
+        padding-top: Theme.space-1;
+        Rectangle {
+            width: 48px;
+            height: Theme.control-height;
+            background: root.negative-base-color;
+            border-width: 1px;
+            border-color: Theme.border;
+        }
+        Text {
+            text: @tr("Base: {}", root.negative-base-source);
+            color: Theme.text;
+            font-size: Theme.font-sm;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+    if root.negative-enabled && root.negative-base-source == "fallback" && root.negative-film-type == "color-negative": Text {
+        text: @tr("Film base not sampled, so color is approximate.");
+        color: Theme.text-secondary;
+        font-size: Theme.font-sm;
+        wrap: word-wrap;
+    }
+    if root.negative-enabled && root.negative-base-source == "fallback" && root.negative-film-type == "black-white-negative": Text {
+        text: @tr("Film base not sampled, so tones are approximate.");
+        color: Theme.text-secondary;
+        font-size: Theme.font-sm;
+        wrap: word-wrap;
+    }
+    // A slide is not converted at all, so every control the
+    // conversion would read rests while Slide is chosen; the
+    // film type itself stays enabled, to switch away.
+    sample-row := HorizontalLayout {
+        spacing: Theme.space-2;
+        padding-top: Theme.space-1;
+        sample-button := PanelButton {
+            text: @tr("Sample film base");
+            icon: @image-url("../icons/pipette.svg");
+            enabled: root.negative-enabled && root.negative-film-type != "slide";
+            primary: root.picking == "Negative";
+            clicked => { root.pick-started("Negative"); }
+        }
+    }
+    // A base moved by hand is a manual base, not a sampled one.
+    base-r-slider := EditSlider {
+        label: @tr("Base red");
+        enabled: root.negative-enabled && root.negative-film-type != "slide";
+        minimum: 0;
+        maximum: 1;
+        default: 1;
+        step: 0.01;
+        steps: Steps.hundredths;
+        value <=> root.negative-base-r;
+        text: round(root.negative-base-r * 100) / 100;
+        changed(v) => {
+            root.negative-base-source = "manual";
+            root.develop-changed();
+        }
+    }
+    base-g-slider := EditSlider {
+        label: @tr("Base green");
+        enabled: root.negative-enabled && root.negative-film-type != "slide";
+        minimum: 0;
+        maximum: 1;
+        default: 1;
+        step: 0.01;
+        steps: Steps.hundredths;
+        value <=> root.negative-base-g;
+        text: round(root.negative-base-g * 100) / 100;
+        changed(v) => {
+            root.negative-base-source = "manual";
+            root.develop-changed();
+        }
+    }
+    base-b-slider := EditSlider {
+        label: @tr("Base blue");
+        enabled: root.negative-enabled && root.negative-film-type != "slide";
+        minimum: 0;
+        maximum: 1;
+        default: 1;
+        step: 0.01;
+        steps: Steps.hundredths;
+        value <=> root.negative-base-b;
+        text: round(root.negative-base-b * 100) / 100;
+        changed(v) => {
+            root.negative-base-source = "manual";
+            root.develop-changed();
+        }
+    }
+    exposure-slider := EditSlider {
+        label: @tr("Exposure");
+        enabled: root.negative-enabled && root.negative-film-type != "slide";
+        minimum: -2;
+        maximum: 2;
+        default: 0;
+        step: 0.05;
+        steps: Steps.exposure;
+        value <=> root.negative-exposure;
+        text: (root.negative-exposure >= 0 ? "+" : "") + round(root.negative-exposure * 100) / 100 + " EV";
+        changed(v) => { root.develop-changed(); }
+    }
+    // Filtration runs the other way from the darkroom: plus
+    // brightens that channel in the positive. There is no color
+    // to balance on a black and white negative, and a slide is
+    // not converted at all, so the sliders rest while either
+    // type is chosen.
+    Text {
+        visible: root.negative-film-type == "color-negative";
+        text: @tr("Plus brightens that channel in the positive.");
+        color: Theme.text-secondary;
+        font-size: Theme.font-sm;
+        wrap: word-wrap;
+    }
+    balance-r-slider := EditSlider {
+        visible: root.negative-film-type == "color-negative";
+        label: @tr("Balance red");
+        enabled: root.negative-enabled;
+        minimum: -2;
+        maximum: 2;
+        default: 0;
+        step: 0.05;
+        steps: Steps.tone;
+        value <=> root.negative-balance-r;
+        text: (root.negative-balance-r >= 0 ? "+" : "") + round(root.negative-balance-r * 100) / 100 + " EV";
+        changed(v) => { root.develop-changed(); }
+    }
+    balance-g-slider := EditSlider {
+        visible: root.negative-film-type == "color-negative";
+        label: @tr("Balance green");
+        enabled: root.negative-enabled;
+        minimum: -2;
+        maximum: 2;
+        default: 0;
+        step: 0.05;
+        steps: Steps.tone;
+        value <=> root.negative-balance-g;
+        text: (root.negative-balance-g >= 0 ? "+" : "") + round(root.negative-balance-g * 100) / 100 + " EV";
+        changed(v) => { root.develop-changed(); }
+    }
+    balance-b-slider := EditSlider {
+        visible: root.negative-film-type == "color-negative";
+        label: @tr("Balance blue");
+        enabled: root.negative-enabled;
+        minimum: -2;
+        maximum: 2;
+        default: 0;
+        step: 0.05;
+        steps: Steps.tone;
+        value <=> root.negative-balance-b;
+        text: (root.negative-balance-b >= 0 ? "+" : "") + round(root.negative-balance-b * 100) / 100 + " EV";
+        changed(v) => { root.develop-changed(); }
+    }
+    // The points in density; the frame measures them while Auto is
+    // on, so the sliders rest then.
+    black-slider := EditSlider {
+        label: @tr("Black");
+        enabled: root.negative-enabled && !root.negative-auto-black-white && root.negative-film-type != "slide";
+        minimum: 0;
+        maximum: 4;
+        default: 0;
+        step: 0.05;
+        steps: Steps.twentieths;
+        value <=> root.negative-black;
+        text: round(root.negative-black * 100) / 100;
+        changed(v) => { root.develop-changed(); }
+    }
+    white-slider := EditSlider {
+        label: @tr("White");
+        enabled: root.negative-enabled && !root.negative-auto-black-white && root.negative-film-type != "slide";
+        minimum: 0;
+        maximum: 4;
+        default: 2;
+        step: 0.05;
+        steps: Steps.twentieths;
+        value <=> root.negative-white;
+        text: round(root.negative-white * 100) / 100;
+        changed(v) => { root.develop-changed(); }
+    }
+    Toggle {
+        label: @tr("Auto black and white points");
+        enabled: root.negative-enabled && root.negative-film-type != "slide";
+        checked <=> root.negative-auto-black-white;
+        toggled => { root.develop-changed(); }
+    }
+    roll-buttons := VerticalLayout {
+        spacing: Theme.space-2;
+        padding-top: Theme.space-1;
+        PanelButton {
+            text: @tr("Use this base for the roll");
+            enabled: root.negative-enabled;
+            clicked => { root.apply-to-roll(); }
+        }
+    }
+    // The format limit, stated in the section: raw scans and
+    // 16-bit TIFFs only. An 8-bit picture is not converted, and
+    // the frame stays a negative.
+    Text {
+        text: @tr("Raw scans and 16-bit TIFFs only.");
+        color: Theme.text-secondary;
+        font-size: Theme.font-sm;
+        wrap: word-wrap;
+    }
+}

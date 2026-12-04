@@ -1121,7 +1121,7 @@ pub(crate) mod tests {
     fn a_batch_over_a_newer_build_s_save_writes_nothing_and_goes_read_only() {
         let (_app, state, files, dir) = three("batch-newer", 0.0, 0.5);
         let mut st = state.borrow_mut();
-        let newer = r#"{"floors": {"read": 10, "write": 17}, "current": {"version": 17, "light": {"exposure": -1.0}}, "saved": 50}"#;
+        let newer = r#"{"floors": {"read": 10, "write": 18}, "current": {"version": 18, "light": {"exposure": -1.0}}, "saved": 50}"#;
         let path = Sidecar::path_for(&files[0]);
         std::fs::write(&path, newer).unwrap();
         HOLD.set(true);

@@ -100,6 +100,26 @@ fn a_new_section_lands_after_its_first_order_neighbor() {
     );
 }
 
+/// The Negative section stands directly before White Balance in
+/// Develop's first order, so a saved order from before the feature
+/// gains it there, after Look, and not at the foot.
+#[test]
+fn negative_stands_directly_before_white_balance() {
+    let first = first_of("develop");
+    let at = first
+        .iter()
+        .position(|n| *n == "negative")
+        .expect("negative in develop");
+    assert_eq!(first[at + 1], "white-balance");
+    let order = reconcile(first, &names_of(&["look", "white-balance", "camera"]));
+    let at = order
+        .iter()
+        .position(|n| n == "negative")
+        .expect("negative lands in a saved order");
+    assert_eq!(order[at - 1], "look");
+    assert_eq!(order[at + 1], "white-balance");
+}
+
 /// Every move an order of up to six can have: where the section lands
 /// is just before the one it was dropped on, or last for the end, and
 /// a drop onto itself or just under itself moves nothing.

@@ -1675,6 +1675,46 @@ msgstr ""
 msgid "Demosaic"
 msgstr ""
 
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Color negative"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Black and white negative"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Slide"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "A slide is shown as it is."
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Film base not sampled, so color is approximate."
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Film base not sampled, so tones are approximate."
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Plus brightens that channel in the positive."
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Auto black and white points"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Use this base for the roll"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Raw scans and 16-bit TIFFs only."
+msgstr ""
+
 #. Spoken: a filter chip that hides its matches
 #: crates/greycard-slint/ui/panel/filter.slint
 msgid "excluded"

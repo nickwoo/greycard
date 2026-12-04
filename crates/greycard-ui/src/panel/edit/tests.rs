@@ -1562,3 +1562,64 @@ fn crops_sections_fold_under_one_section_open() {
         assert_eq!(crop_open(&app), [open], "{header} opened alone");
     }
 }
+
+/// The Negative section reads and writes its edit: the film type,
+/// the sampled base and its source, the exposure, the balance, the
+/// points and the auto toggle, and the swatch shows the effective
+/// base. Turning it on opens at zero exposure for every film type.
+#[test]
+fn negative_reads_and_shows_its_edit_and_opens_at_zero() {
+    let app = window(1);
+    let (state, _worker) = crate::testing::state_for(&app, crate::testing::folder(1));
+    app.invoke_select(0);
+    let mut edit = state.borrow().develop.edit.clone();
+    edit.negative.enabled = true;
+    edit.negative.film_type = greycard_edit::FilmType::BlackWhiteNegative;
+    edit.negative.base = [0.7, 0.4, 0.25];
+    edit.negative.base_source = greycard_edit::BaseSource::Sampled;
+    edit.negative.exposure = 0.5;
+    edit.negative.balance = [0.1, -0.2, 0.05];
+    edit.negative.black = [0.05; 3];
+    edit.negative.white = [1.9; 3];
+    edit.negative.auto_black_white = false;
+    show_edit(&state.borrow(), &edit, &app, None);
+    assert!(app.get_negative_enabled());
+    assert_eq!(app.get_negative_film_type(), "black-white-negative");
+    assert_eq!(app.get_negative_base_r(), 0.7);
+    assert_eq!(app.get_negative_base_g(), 0.4);
+    assert_eq!(app.get_negative_base_b(), 0.25);
+    assert_eq!(app.get_negative_base_source(), "sampled");
+    assert_eq!(
+        app.get_negative_base_color(),
+        negative_base_swatch(edit.negative.effective_base())
+    );
+    assert_eq!(app.get_negative_exposure(), 0.5);
+    assert_eq!(app.get_negative_balance_r(), 0.1);
+    assert_eq!(app.get_negative_balance_g(), -0.2);
+    assert_eq!(app.get_negative_balance_b(), 0.05);
+    assert_eq!(app.get_negative_black(), 0.05);
+    assert_eq!(app.get_negative_white(), 1.9);
+    assert!(!app.get_negative_auto_black_white());
+    assert_eq!(read_edit(&app, &edit, None).negative, edit.negative);
+
+    // The swatch's ends: black stays black, white stays white.
+    assert_eq!(
+        negative_base_swatch([0.0; 3]),
+        slint::Color::from_rgb_u8(0, 0, 0)
+    );
+    assert_eq!(
+        negative_base_swatch([1.0; 3]),
+        slint::Color::from_rgb_u8(255, 255, 255)
+    );
+
+    // First turn-on opens at zero exposure, for every film type.
+    for film_type in ["color-negative", "black-white-negative", "slide"] {
+        let base = Edit::default();
+        app.set_negative_enabled(true);
+        app.set_negative_film_type(film_type.into());
+        app.set_negative_exposure(0.0);
+        let read = read_edit(&app, &base, None);
+        assert!(read.negative.enabled);
+        assert_eq!(read.negative.exposure, 0.0, "{film_type}");
+    }
+}

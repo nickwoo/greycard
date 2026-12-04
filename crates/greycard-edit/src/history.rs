@@ -136,6 +136,15 @@ fn changes(b: &Edit, a: &Edit) -> Vec<String> {
     if b.bw != a.bw {
         out.push(black_and_white(b, a));
     }
+    if b.negative != a.negative {
+        let mut rest = b.negative.clone();
+        rest.enabled = a.negative.enabled;
+        out.push(if rest == a.negative {
+            switched("Negative", a.negative.enabled)
+        } else {
+            "Negative".to_string()
+        });
+    }
     if b.noise != a.noise {
         out.push(noise(b, a));
     }

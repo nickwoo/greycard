@@ -612,6 +612,7 @@ fn same_develop(a: &Edit, b: &Edit) -> bool {
         && a.highlight_fill == b.highlight_fill
         && a.camera == b.camera
         && a.lens == b.lens
+        && a.negative == b.negative
         && a.retouch == b.retouch
         && a.detail == b.detail
         && a.sharpen == b.sharpen

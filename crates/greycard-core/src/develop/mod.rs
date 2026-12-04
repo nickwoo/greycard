@@ -21,6 +21,7 @@ pub mod highlights;
 pub mod hotpixels;
 pub mod lens;
 pub mod local_contrast;
+pub mod negative;
 pub mod nlm;
 pub mod noise;
 pub mod profile;

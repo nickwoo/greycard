@@ -30,6 +30,20 @@ pub struct Level {
     pub holds: fn(&Edit) -> bool,
 }
 
+/// The Negative section's level: handed out at merge, so the
+/// number here is the next free one at the time of writing, and
+/// this constant is the one place to change. It was 15 when first
+/// written; upstream took 15 (geometry.stretch) and 16
+/// (geometry.shear) on 2026-12-02, so the rebase onto 26f7346
+/// moved it to 17, the next free number. An edit with the
+/// section on holds it, even at the section's defaults: a build
+/// that does not know the section would read the frame as a
+/// positive and drop the section on a write. Except for a slide:
+/// Slide adds no stage, so a slide frame with the section on
+/// renders exactly as with it off, and an older build shows the
+/// same picture — it holds nothing (see the level's comment).
+pub const NEGATIVE_LEVEL: u32 = 17;
+
 /// Every level, in order.
 pub const LEVELS: &[Level] = &[
     // 2026-11-27: a grain's Roughness away from its default. A build at
@@ -82,6 +96,25 @@ pub const LEVELS: &[Level] = &[
         level: 16,
         name: "geometry.shear",
         holds: |e| e.geometry.shear != 0.0,
+    },
+    // The Negative section, on and converting: a build without it
+    // reads the frame as a positive and would drop the section on
+    // a write, so the level is held whenever the section is on,
+    // even at its defaults. A section off, even with a base kept
+    // for when it goes back on, holds nothing: the picture is the
+    // positive either way. A slide holds nothing either: Slide
+    // adds no stage, so the list is the off list step for step and
+    // an older build shows the identical picture — the level test
+    // is "would an older build show a different picture", and for
+    // a slide the answer is no. This reads Jess's "held whenever
+    // Negative is on" as "held whenever it is on and converting";
+    // flag it to him in the PR description to confirm.
+    Level {
+        level: NEGATIVE_LEVEL,
+        name: "negative",
+        holds: |e| {
+            e.negative.enabled && !matches!(e.negative.film_type.known(), crate::FilmType::Slide)
+        },
     },
 ];
 
@@ -214,5 +247,47 @@ mod tests {
         edit.geometry.stretch = 0.0;
         assert_eq!(write_floor([&edit]), 16);
         assert!(!(LEVELS[4].holds)(&edit) && (LEVELS[5].holds)(&edit));
+    }
+
+    /// An edit with the Negative section on holds its level, even
+    /// at the section's defaults: an older build would show the
+    /// negative as a negative. Off, it holds nothing, even with a
+    /// base kept for when it goes back on. A slide on holds nothing
+    /// either: Slide adds no stage, so an older build shows the
+    /// identical picture.
+    #[test]
+    fn a_negative_on_holds_its_level_and_a_negative_off_holds_none() {
+        let mut edit = Edit {
+            negative: crate::Negative::on(crate::FilmType::ColorNegative),
+            ..Default::default()
+        };
+        assert_eq!(write_floor([&edit]), NEGATIVE_LEVEL);
+        assert!((LEVELS[6].holds)(&edit));
+        edit.negative.base = [0.72, 0.41, 0.26];
+        edit.negative.base_source = crate::BaseSource::Sampled;
+        assert_eq!(write_floor([&edit]), NEGATIVE_LEVEL);
+        edit.negative.enabled = false;
+        assert_eq!(write_floor([&edit]), VERSION);
+        assert!(!(LEVELS[6].holds)(&edit));
+    }
+
+    /// A slide with the section on holds nothing, while a black
+    /// and white negative on holds the level: the slide's stage
+    /// list is the off list step for step, the mono conversion is
+    /// not.
+    #[test]
+    fn a_slide_on_holds_no_level_and_a_mono_negative_on_holds_it() {
+        let slide = Edit {
+            negative: crate::Negative::on(crate::FilmType::Slide),
+            ..Default::default()
+        };
+        assert_eq!(write_floor([&slide]), VERSION);
+        assert!(!(LEVELS[6].holds)(&slide));
+        let mono = Edit {
+            negative: crate::Negative::on(crate::FilmType::BlackWhiteNegative),
+            ..Default::default()
+        };
+        assert_eq!(write_floor([&mono]), NEGATIVE_LEVEL);
+        assert!((LEVELS[6].holds)(&mono));
     }
 }

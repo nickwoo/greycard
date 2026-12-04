@@ -1093,7 +1093,7 @@ fn a_newer_build_s_sidecar_on_either_side_holds_the_pair() {
     let mut ours = Sidecar::default();
     ours.meta.rating = 2;
     ours.save(&mine).unwrap();
-    let newer = r#"{"floors": {"read": 10, "write": 17}, "meta": {"rating": 4}}"#;
+    let newer = r#"{"floors": {"read": 10, "write": 18}, "meta": {"rating": 4}}"#;
     std::fs::write(Sidecar::path_for(&theirs), newer).unwrap();
     for (a, b) in [(&mine, &theirs), (&theirs, &mine)] {
         let (sends, held, join) = compare_sidecars(a, b);

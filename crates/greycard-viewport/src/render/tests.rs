@@ -8353,6 +8353,8 @@ fn case_fields(case: &Case, seen: &mut Moved) {
         mixer,
         color,
         bw,
+        // Not covered: the negative conversion.
+        negative: _,
         grading,
         tint,
         // A table by name, which the loader reads: the case hands both

@@ -51,13 +51,14 @@ use super::{SHAPE, canonical, full_value};
 use crate::brush::Stroke;
 use crate::geometry::{Aspect, Crop};
 use crate::mask::{Component, LandscapeGroup, Mask, Person, Pick, Route, Shape, Signature};
+use crate::negative::{BaseSource, FilmType, Negative};
 use crate::retouch::{self, Patch, Retouch};
 use crate::sections::{WhiteMode, WhiteOffset, WhiteWire};
 use crate::{
     Adjustment, BlackWhite, Camera, Color, Curves, Demosaic, Detail, DisplayCurve, Edit, Grading,
     Learned, Lens, LensChoice, Light, LocalGrain, LocalWhite, Look, LookLut, Mixer, Noise,
     OutputSharpen, Parametric, Sharpen, Tint, Tone, VERSION, Vignette, WhiteBalance,
-    camera::ProfileChoice, grading::Wheel, grain::Grain, look::LutChoice,
+    camera::ProfileChoice, grading::Wheel, grain::Grain, levels::NEGATIVE_LEVEL, look::LutChoice,
 };
 
 /// The fields and variants added since schema 10, each with the
@@ -97,6 +98,22 @@ pub(crate) const LATER: &[(&str, u32, &str)] = &[
     ("lift", 13, "null"),
     ("geometry.stretch", 15, "0.0"),
     ("geometry.shear", 16, "0.0"),
+    // The Negative section, added whole: a reader fills it as the
+    // section off, and its own fields take no lines. Its variants
+    // take one line each, as a section's fields would.
+    ("negative", NEGATIVE_LEVEL, "{}"),
+    ("enum FilmType::ColorNegative", NEGATIVE_LEVEL, "variant"),
+    (
+        "enum FilmType::BlackWhiteNegative",
+        NEGATIVE_LEVEL,
+        "variant",
+    ),
+    ("enum FilmType::Slide", NEGATIVE_LEVEL, "variant"),
+    ("enum FilmType::Unknown", NEGATIVE_LEVEL, "variant"),
+    ("enum BaseSource::Sampled", NEGATIVE_LEVEL, "variant"),
+    ("enum BaseSource::Manual", NEGATIVE_LEVEL, "variant"),
+    ("enum BaseSource::Fallback", NEGATIVE_LEVEL, "variant"),
+    ("enum BaseSource::Unknown", NEGATIVE_LEVEL, "variant"),
 ];
 
 /// What a reader fills at 10, and the variants at 10: with their paths
@@ -247,6 +264,24 @@ fn learned_enum() -> Enum<Learned> {
         Learned::Fast => "Fast",
         Learned::Balanced => "Balanced",
         Learned::Best => "Best",
+    })
+}
+
+fn film_type_enum() -> Enum<FilmType> {
+    variants!("FilmType", FilmType {
+        FilmType::ColorNegative => "ColorNegative",
+        FilmType::BlackWhiteNegative => "BlackWhiteNegative",
+        FilmType::Slide => "Slide",
+        FilmType::Unknown => "Unknown",
+    })
+}
+
+fn base_source_enum() -> Enum<BaseSource> {
+    variants!("BaseSource", BaseSource {
+        BaseSource::Sampled => "Sampled",
+        BaseSource::Manual => "Manual",
+        BaseSource::Fallback => "Fallback",
+        BaseSource::Unknown => "Unknown",
     })
 }
 
@@ -429,6 +464,7 @@ pub(crate) fn tree(edit: &Edit) -> Value {
         mixer => mixer_tree,
         color => color_tree,
         bw => bw_tree,
+        negative => negative_tree,
         grading => grading_tree,
         tint => tint_tree,
         look_lut as "look" => look_lut_tree,
@@ -595,6 +631,25 @@ fn bw_tree(b: &BlackWhite) -> Value {
             enabled,
             weights,
             strength,
+        }
+    )
+}
+
+/// A Negative section, taken apart whole.
+fn negative_tree(n: &Negative) -> Value {
+    take!(
+        n,
+        Negative {
+            enabled,
+            film_type => en_of(film_type_enum),
+            base,
+            base_source => en_of(base_source_enum),
+            exposure,
+            balance,
+            black,
+            white,
+            auto_black_white,
+            black_white_linked,
         }
     )
 }
@@ -961,6 +1016,18 @@ pub(crate) fn edits() -> Vec<(&'static str, Edit)> {
     e.lift = Some(2.0);
     e.geometry.stretch = 12.0;
     e.geometry.shear = -3.0;
+    e.negative = Negative {
+        enabled: true,
+        film_type: FilmType::ColorNegative,
+        base: [0.72, 0.41, 0.26],
+        base_source: BaseSource::Sampled,
+        exposure: 0.5,
+        balance: [0.1, 0.0, -0.2],
+        black: [0.05, 0.04, 0.06],
+        white: [1.9, 1.85, 1.95],
+        auto_black_white: false,
+        black_white_linked: false,
+    };
     e.camera = Camera {
         profile: ProfileChoice::Named("A profile".into()),
         look_table: true,
@@ -1519,6 +1586,9 @@ fn an_edit_without_a_lift_keeps_its_floor_and_writes_none() {
         // And nothing a later level holds.
         e.geometry.stretch = 0.0;
         e.geometry.shear = 0.0;
+        // The census's own edit holds the Negative level on its own;
+        // this test is about the lift, so it goes out with it.
+        e.negative = Default::default();
         assert!(crate::levels::write_floor([&e]) < 13, "{name}");
         let json = serde_json::to_value(&e).unwrap();
         assert!(json.get("lift").is_none(), "{name}");

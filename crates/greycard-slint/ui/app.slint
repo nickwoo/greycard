@@ -21,7 +21,7 @@ import { PresetsSection, PresetWords } from "panel/presets.slint";
 export { PresetWords }
 import { WhiteBalanceSection, ColorSection, MixerSection, BlackWhiteSection, GradingSection, TintSection } from "panel/color.slint";
 import { CurvesSection } from "panel/curve.slint";
-import { LightSection, NoiseSection, DetailSection, OutputSharpenSection, SharpenSection, VignetteSection, GrainSection, DemosaicSection } from "panel/edit.slint";
+import { LightSection, NoiseSection, DetailSection, OutputSharpenSection, SharpenSection, VignetteSection, GrainSection, DemosaicSection, NegativeSection } from "panel/edit.slint";
 export { DetailWords, NoiseWords } from "panel/edit.slint";
 import { LensSection } from "panel/lens.slint";
 import { ProofSection, MonitorSection } from "panel/display.slint";
@@ -1438,6 +1438,7 @@ export component App inherits Window {
             root.collapsed-look = true;
             root.collapsed-camera = true;
             root.collapsed-bw = true;
+            root.collapsed-negative = true;
             root.collapsed-noise = true;
             root.collapsed-lens = true;
             root.collapsed-sharpen = true;
@@ -1475,6 +1476,7 @@ export component App inherits Window {
             root.collapsed-curves = true;
             root.collapsed-mixer = true;
             root.collapsed-bw = true;
+            root.collapsed-negative = true;
             root.collapsed-grading = true;
             root.collapsed-tint = true;
             root.collapsed-noise = true;
@@ -1553,6 +1555,7 @@ export component App inherits Window {
     in-out property <bool> collapsed-mixer: false;
     in-out property <bool> collapsed-color: false;
     in-out property <bool> collapsed-bw: false;
+    in-out property <bool> collapsed-negative: false;
     in-out property <bool> collapsed-grading: false;
     in-out property <bool> collapsed-tint: false;
     in-out property <bool> collapsed-noise: false;
@@ -2126,6 +2129,27 @@ export component App inherits Window {
     callback bw-changed();
     callback bw-filter-changed();
     callback bw-reset();
+    // The film negative's conversion into a positive, off by
+    // default: the film type, the sampled base and how it was got,
+    // the conversion exposure, the per-channel balance, and the
+    // black and white points in density and whether the frame
+    // measures them. `negative-base-color` is the effective base as
+    // the swatch shows it, which the window works out.
+    in-out property <bool> negative-enabled: false;
+    in-out property <string> negative-film-type: "color-negative";
+    in-out property <float> negative-base-r: 1;
+    in-out property <float> negative-base-g: 1;
+    in-out property <float> negative-base-b: 1;
+    in-out property <string> negative-base-source: "fallback";
+    in property <color> negative-base-color: #ffffff;
+    in-out property <float> negative-exposure: 0;
+    in-out property <float> negative-balance-r: 0;
+    in-out property <float> negative-balance-g: 0;
+    in-out property <float> negative-balance-b: 0;
+    in-out property <float> negative-black: 0;
+    in-out property <float> negative-white: 2;
+    in-out property <bool> negative-auto-black-white: true;
+    callback negative-apply-to-roll();
     // Color grading: three wheels, shadows, mid-tones and highlights,
     // their hues (degrees) and strengths, the sliders' wheel, balance.
     in-out property <bool> grading-enabled: true;
@@ -4889,6 +4913,38 @@ export component App inherits Window {
                                     look-rename-asked => { root.look-rename-asked(); }
                                     match-asked => { root.match-asked(); }
                                     view-changed => { root.view-changed(); }
+                                }
+                                // Global only: a mask carries a look, and a
+                                // picture is a negative or it is not, so this one
+                                // is not offered on the Masks tab.
+                                if section == "negative" && root.shown-tab == "Develop": NegativeSection {
+                                    reorderable: develop-stack.movable;
+                                    reorder-started => { develop-stack.start(i); }
+                                    reorder-moved(x, y) => { develop-stack.move(x, y); }
+                                    reorder-ended(commit) => { return develop-stack.end(commit); }
+                                    one-of-panel: !root.grid-open;
+                                    has-reset: true;
+                                    reset-live: root.section-resets.negative;
+                                    reset-clicked => { root.section-reset(section); }
+                                    collapsed-negative <=> root.collapsed-negative;
+                                    picking <=> root.picking;
+                                    pick-started(a) => { root.pick-started(a); }
+                                    negative-enabled <=> root.negative-enabled;
+                                    negative-film-type <=> root.negative-film-type;
+                                    negative-base-r <=> root.negative-base-r;
+                                    negative-base-g <=> root.negative-base-g;
+                                    negative-base-b <=> root.negative-base-b;
+                                    negative-base-source <=> root.negative-base-source;
+                                    negative-base-color: root.negative-base-color;
+                                    negative-exposure <=> root.negative-exposure;
+                                    negative-balance-r <=> root.negative-balance-r;
+                                    negative-balance-g <=> root.negative-balance-g;
+                                    negative-balance-b <=> root.negative-balance-b;
+                                    negative-black <=> root.negative-black;
+                                    negative-white <=> root.negative-white;
+                                    negative-auto-black-white <=> root.negative-auto-black-white;
+                                    develop-changed => { root.develop-changed(); }
+                                    apply-to-roll => { root.negative-apply-to-roll(); }
                                 }
                                 if section == "white-balance" && root.shown-tab == "Develop": WhiteBalanceSection {
                                     reorderable: develop-stack.movable;
