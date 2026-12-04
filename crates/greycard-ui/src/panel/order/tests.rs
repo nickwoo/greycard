@@ -380,7 +380,8 @@ fn a_header_dragged_down_or_up_moves_its_section() {
     );
     assert!(camera.1 < look.1 && look.1 < light.1);
 
-    // LIGHT up above the first section shown.
+    // LIGHT up to just above WHITE BALANCE: NEGATIVE sits above it
+    // now, so the drag lands between the two.
     let wb = header(&app, "WhiteBalanceSection");
     let light = header(&app, "LightSection");
     drag_through(
@@ -392,7 +393,10 @@ fn a_header_dragged_down_or_up_moves_its_section() {
         .into_iter()
         .filter(|n| n != "mask")
         .collect();
-    assert_eq!(shown[..3], names_of(&["light", "white-balance", "camera"]));
+    assert_eq!(
+        shown[..3],
+        names_of(&["negative", "light", "white-balance"])
+    );
     assert!(app.get_collapsed_light(), "its fold as it was");
     assert_eq!(saved().get("develop"), Some(&order_of(&app, "develop")));
 }
@@ -654,8 +658,9 @@ fn develop_and_masks_share_one_order_and_their_six_sections() {
         "the six shared sections are the same ones"
     );
 
-    // A move on one tab is the other's too.
-    app.invoke_section_moved("develop".into(), 10, 0, 11);
+    // A move on one tab is the other's too: TINT, at 11 now that
+    // NEGATIVE sits at 2, to the front.
+    app.invoke_section_moved("develop".into(), 11, 0, 12);
     let order = order_of(&app, "develop");
     assert_eq!(order[0], "tint");
     let on_masks: Vec<String> = named(&app).into_iter().map(|(n, _)| n).collect();

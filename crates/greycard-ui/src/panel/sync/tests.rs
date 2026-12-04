@@ -393,7 +393,7 @@ fn a_sync_onto_unindexed_frames_reads_their_mosaics_off_the_window() {
     assert_eq!(state.borrow().views.loads.whats(), ["sync"]);
     // In, the sync runs on what they said.
     assert_eq!(crate::rows::land_pending(&state, &app, &worker), 1);
-    assert_eq!(app.get_status(), "synced 19 sections onto 3 frames");
+    assert_eq!(app.get_status(), "synced 20 sections onto 3 frames");
     {
         let st = state.borrow();
         for s in &st.sidecars[1..] {
@@ -411,7 +411,7 @@ fn a_sync_onto_unindexed_frames_reads_their_mosaics_off_the_window() {
     app.set_exposure(-0.5);
     app.invoke_sync_open_asked();
     app.invoke_sync_applied();
-    assert_eq!(app.get_status(), "synced 19 sections onto 3 frames");
+    assert_eq!(app.get_status(), "synced 20 sections onto 3 frames");
     assert_eq!(crate::rows::land_pending(&state, &app, &worker), 0);
     assert_eq!(state.borrow().sidecars[3].current().light.exposure, -0.5);
     crate::rows::HOLD_MOSAICS.with(|h| h.set(false));
@@ -460,12 +460,12 @@ fn a_sidecar_read_landing_under_a_mosaics_read_leaves_no_bar_behind() {
     assert!(!ran.get());
     crate::rows::land_mosaics(&state, &app, &worker, mosaics);
     assert!(ran.get());
-    assert_eq!(app.get_status(), "synced 19 sections onto 1 frame");
+    assert_eq!(app.get_status(), "synced 20 sections onto 1 frame");
     assert!(state.borrow().views.loads.since.is_none());
     let later = std::time::Instant::now() + std::time::Duration::from_secs(90);
     crate::rows::bar_tick(&state, &app, &worker, later);
     assert!(!app.get_loading_shown());
-    assert_eq!(app.get_status(), "synced 19 sections onto 1 frame");
+    assert_eq!(app.get_status(), "synced 20 sections onto 1 frame");
     crate::rows::HOLD_MOSAICS.with(|h| h.set(false));
     crate::testing::remove_dir_retry(&dir);
 }
@@ -550,7 +550,7 @@ fn apply_lays_the_current_frame_over_the_others_and_saves_them() {
     assert!(app.get_sync_open());
     app.invoke_sync_applied();
     assert!(!app.get_sync_open());
-    assert_eq!(app.get_status(), "synced 19 sections onto 1 frame");
+    assert_eq!(app.get_status(), "synced 20 sections onto 1 frame");
 
     let st = state.borrow();
     // The frame synced from kept what it had and recorded the
@@ -2203,7 +2203,7 @@ fn a_pasted_display_curve_shows_on_the_frame_on_screen() {
     assert_eq!(app.get_display_curve(), agx);
     assert!(
         app.get_status()
-            .starts_with("pasted 18 sections from IMG_0002.JPG"),
+            .starts_with("pasted 19 sections from IMG_0002.JPG"),
         "{}",
         app.get_status()
     );
@@ -2230,7 +2230,7 @@ fn a_preset_saved_from_a_picture_carries_no_display_curve() {
     app.set_preset_name("Bright".into());
     app.invoke_preset_saved();
     assert!(
-        app.get_status().starts_with("saved Bright (19 sections)"),
+        app.get_status().starts_with("saved Bright (20 sections)"),
         "{}",
         app.get_status()
     );
