@@ -23,6 +23,7 @@ use greycard_core::develop::dual::DualContrast;
 use greycard_core::develop::gain_map::MapPlacement;
 use greycard_core::develop::lens::LensCorrection;
 use greycard_core::develop::local_contrast::LocalContrastOptions;
+use greycard_core::develop::negative::{self, NegativeOptions};
 use greycard_core::develop::reduced;
 use greycard_core::develop::sharpen::SharpenOptions;
 use greycard_core::develop::{DemosaicMethod, DevelopSettings, HighlightMode};
@@ -176,9 +177,14 @@ pub enum InputKind {
     /// A picture is turned by its tag at decode, so its size is the
     /// size it stands at. Its white is its color space's, as a
     /// temperature and tint: what its white balance is an offset from.
+    /// `bits` is the bits a sample had in the file: 8, 16, or 32 for
+    /// floats. The Negative stage runs on 16-bit and float pictures
+    /// only; an 8-bit picture has too little headroom for a clean
+    /// conversion.
     Picture {
         size: (usize, usize),
         white: TempTint,
+        bits: u8,
     },
 }
 
@@ -249,17 +255,19 @@ impl Facts {
     }
 
     /// A picture's facts at `turn`, its size as it was decoded and
-    /// `white` its color space's.
+    /// `white` its color space's, `bits` the bits a sample had in
+    /// the file.
     pub fn picture(
         size: (usize, usize),
         white: TempTint,
+        bits: u8,
         make: &str,
         model: &str,
         shot: &Shot,
         turn: u8,
     ) -> Self {
         Self {
-            input: InputKind::Picture { size, white },
+            input: InputKind::Picture { size, white, bits },
             identity: Identity {
                 make: make.to_string(),
                 model: model.to_string(),
@@ -600,6 +608,11 @@ pub enum Stage {
     /// The lens's corrections, in order; working to working from here
     /// on, the same size.
     Lens(Vec<LensCorrection>),
+    /// A film negative's conversion into a positive, in linear
+    /// working space: density inversion, the film base subtracted,
+    /// per-channel black and white points. CPU only in Phase 1; no
+    /// GPU twin yet.
+    Negative(NegativeOptions),
     Defringe(DefringeOptions),
     /// The retouch, its fills made or refused, and what the crop shows
     /// of the picture where a Fill's window may reach past it
@@ -721,6 +734,7 @@ impl Stage {
             | Stage::Warp(_)
             | Stage::IntoWorking { .. }
             | Stage::Blend { .. }
+            | Stage::Negative(_)
             | Stage::White { .. }
             | Stage::Orient(_)
             | Stage::Retouch(..)
@@ -749,6 +763,7 @@ impl Stage {
             Stage::Orient(_) => "orient",
             Stage::Reduce(_) => "reduce",
             Stage::Lens(_) => "lens",
+            Stage::Negative(_) => "negative",
             Stage::Defringe(_) => "defringe",
             Stage::Retouch(..) => "retouch",
             Stage::LocalContrast(_) => "local contrast",
@@ -1344,6 +1359,15 @@ pub fn stages(
     if !lens.is_identity(lenses.is_some()) {
         s.op(Stage::Lens(corrections(w, h, facts, &lens, lenses)));
     }
+    // The negative's conversion into a positive, after the whole
+    // lens stage and before the defringe, the kept base, and
+    // everything that must act on the positive: the vignetting is
+    // corrected on the transmittance, and the dropper, the auto
+    // points, and the stage all read the same picture at the same
+    // positions, with no mapping back through distortion. For a
+    // picture input, after its white and its reduce, on the fewest
+    // pixels.
+    negative_stage(edit, facts, &mut s);
     s.op_if(edit.lens.defringe().map(|mut o| {
         // The radius is in the sensor's pixels: a camera merge's are
         // more than one of the picture's, and the binned picture's
@@ -1466,6 +1490,48 @@ pub fn stages(
     s
 }
 
+/// The Negative stage, when the edit asks for one. Off is no stage,
+/// and Slide is none either: the list is the off list, so a slide
+/// frame with the section on renders exactly as with it off. An
+/// 8-bit picture skips with the reason the panel shows, rather
+/// than converting badly. The stage runs for every other purpose,
+/// including the models': the masks are drawn on the picture the
+/// user sees, which is the positive.
+fn negative_stage(edit: &Edit, facts: &Facts, s: &mut Steps) {
+    let neg = edit.negative.effective();
+    if neg.is_off() {
+        return;
+    }
+    if matches!(neg.film_type.known(), greycard_edit::FilmType::Slide) {
+        return;
+    }
+    if let InputKind::Picture { bits, .. } = facts.input
+        && bits <= 8
+    {
+        s.skip(
+            "the negative conversion",
+            Skip::Unavailable(
+                "an 8-bit picture has too little headroom for a clean conversion; \
+                 use the raw scan or a 16-bit TIFF",
+            ),
+        );
+        return;
+    }
+    s.op(Stage::Negative(NegativeOptions {
+        film_type: match neg.film_type.known() {
+            greycard_edit::FilmType::BlackWhiteNegative => negative::FilmType::BlackWhiteNegative,
+            _ => negative::FilmType::ColorNegative,
+        },
+        base: neg.effective_base(),
+        exposure: neg.exposure,
+        balance: neg.balance,
+        black: neg.black,
+        white: neg.white,
+        auto_black_white: neg.auto_black_white,
+        black_white_linked: neg.black_white_linked,
+    }));
+}
+
 /// The version of the learned highlight fill `edit` names, when this
 /// build has it and the frame `facts` describes takes it; why not in
 /// `s`'s skips otherwise, for the log. The edit keeps its field either
@@ -1544,6 +1610,23 @@ fn strength_alone(k: &DenoiseOptions, n: &DenoiseOptions) -> bool {
 /// geometry, and its file carries the lens to the develop.
 fn merge_input(edit: &Edit, merge: &MergeInput, facts: &Facts) -> Steps {
     let mut s = Steps::default();
+    // A merge of negative frames is out of scope: the merge ends at
+    // the demosaic, in camera RGB, and never reaches the working
+    // space the conversion needs. A Negative edit is refused with
+    // a clear skip, not silently merged as negatives.
+    if edit.negative.enabled
+        && !matches!(
+            edit.negative.film_type.known(),
+            greycard_edit::FilmType::Slide
+        )
+    {
+        s.skip(
+            "the negative conversion",
+            Skip::Unavailable(
+                "a merge of negative frames is out of scope; convert each frame first",
+            ),
+        );
+    }
     let InputKind::Raw { pattern, warp, .. } = &facts.input else {
         return s;
     };
@@ -1825,6 +1908,7 @@ mod tests {
         Facts::picture(
             (6000, 4000),
             greycard_core::picture::white_temp_tint(greycard_core::illuminant::D65),
+            16,
             "Canon",
             "EOS R5",
             &Shot::default(),
@@ -2208,6 +2292,128 @@ mod tests {
         assert!(fill.commutes_with_turn());
         assert!(!fill.device() && !fill.in_memory_on_device());
         assert_eq!(fill.name(), "highlight fill");
+    }
+
+    /// A Negative edit on a raw or a 16-bit picture: the conversion
+    /// runs after the whole lens stage and before the defringe, the
+    /// kept base, and everything that must act on the positive, on
+    /// every purpose but a merge. Off is no stage, and Slide is none
+    /// either: the list is the off list, step for step.
+    #[test]
+    fn the_negative_conversion_runs_after_the_whole_lens() {
+        let mut on = Edit {
+            negative: greycard_edit::Negative::on(greycard_edit::FilmType::ColorNegative),
+            ..Default::default()
+        };
+        // A hand-set distortion and the defringe, so every list has
+        // a Lens stage and a Defringe stage to place against, with
+        // no lens database needed.
+        on.lens.manual = 0.1;
+        on.lens.defringe = true;
+        let slide = Edit {
+            negative: greycard_edit::Negative::on(greycard_edit::FilmType::Slide),
+            ..Default::default()
+        };
+        for purpose in purposes() {
+            for facts in [raw(0), raw(1), phone(), xtrans(), picture(0)] {
+                let off = stages(&Edit::default(), &purpose, &facts, None);
+                let converted = stages(&on, &purpose, &facts, None);
+                let ops: Vec<&Stage> = converted.ops().collect();
+                let i = ops
+                    .iter()
+                    .position(|o| matches!(o, Stage::Negative(_)))
+                    .expect("a Negative edit has the stage");
+                // The whole lens stage stands before it, and the
+                // defringe after it, on the positive.
+                let lens_at = ops
+                    .iter()
+                    .position(|o| matches!(o, Stage::Lens(_)))
+                    .expect("a Lens stage to place against");
+                assert!(lens_at < i, "the conversion is after the lens");
+                let defringe_at = ops
+                    .iter()
+                    .position(|o| matches!(o, Stage::Defringe(_)))
+                    .expect("a Defringe stage to place against");
+                assert!(i < defringe_at, "the conversion is before the defringe");
+                let at = converted
+                    .steps
+                    .iter()
+                    .position(|s| matches!(s, Step::Op(Stage::Negative(_))))
+                    .unwrap();
+                let base = converted
+                    .steps
+                    .iter()
+                    .position(|s| matches!(s, Step::Keep(Keep::Base)))
+                    .unwrap();
+                assert!(at < base, "the conversion is before the kept base");
+                let slid = stages(&slide, &purpose, &facts, None);
+                assert_eq!(slid, off, "Slide adds no stage");
+                assert!(
+                    !slid
+                        .skipped
+                        .iter()
+                        .any(|(n, _)| *n == "the negative conversion"),
+                    "Slide is not a skip either"
+                );
+            }
+        }
+        let stage = Stage::Negative(NegativeOptions::default());
+        assert!(stage.commutes_with_turn());
+        assert!(!stage.device() && !stage.in_memory_on_device());
+        assert_eq!(stage.name(), "negative");
+    }
+
+    /// An 8-bit picture with a Negative edit: no stage, and the skip
+    /// says why, rather than a conversion the file has too little
+    /// headroom for. A 16-bit picture takes the stage. A merge's
+    /// frame with a Negative edit is the off list plus the same skip:
+    /// the merge ends at the demosaic and never reaches the working
+    /// space.
+    #[test]
+    fn an_eight_bit_picture_and_a_merge_skip_the_negative_conversion() {
+        let mut on = Edit::default();
+        on.negative = greycard_edit::Negative::on(greycard_edit::FilmType::ColorNegative);
+        let eight_bit = Facts::picture(
+            (6000, 4000),
+            greycard_core::picture::white_temp_tint(greycard_core::illuminant::D65),
+            8,
+            "Canon",
+            "EOS R5",
+            &Shot::default(),
+            0,
+        );
+        let s = stages(&on, &Purpose::Viewport, &eight_bit, None);
+        assert!(!s.ops().any(|o| matches!(o, Stage::Negative(_))));
+        assert!(
+            s.skipped
+                .iter()
+                .any(|(n, why)| *n == "the negative conversion"
+                    && matches!(why, Skip::Unavailable(_))),
+            "the skip says why: {s:?}"
+        );
+        let sixteen = stages(&on, &Purpose::Viewport, &picture(0), None);
+        assert!(sixteen.ops().any(|o| matches!(o, Stage::Negative(_))));
+        let merge = Purpose::MergeInput(MergeInput {
+            white: None,
+            reconstruct: false,
+            denoiser: None,
+            ca: MergeCa::Own,
+            lens: Vec::new(),
+        });
+        let merged = stages(&on, &merge, &raw(0), None);
+        let off_merged = stages(&Edit::default(), &merge, &raw(0), None);
+        assert_eq!(
+            merged.ops().collect::<Vec<_>>(),
+            off_merged.ops().collect::<Vec<_>>(),
+            "a merge with a Negative edit walks the off list"
+        );
+        assert!(
+            merged
+                .skipped
+                .iter()
+                .any(|(n, _)| *n == "the negative conversion"),
+            "a merge says why it skips the conversion"
+        );
     }
 
     /// A frame that cannot take the fill, or an edit naming a version

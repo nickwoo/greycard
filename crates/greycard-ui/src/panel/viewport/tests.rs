@@ -3071,7 +3071,11 @@ fn autos_menu_holds_the_presets_on_a_raw_alone() {
     assert_eq!(shown(&app), [0; 6], "no menu yet");
 
     // Asked open, as the chevron opens it: the six, once each;
-    // the third from the keys is Shade.
+    // the third from the keys is Shade. The section scrolled
+    // into view first: Negative above it pushes it out of the
+    // first view, and the menu is the Auto button's, unbuilt
+    // with its section.
+    crate::testing::by_id(&app, "WhiteBalanceSection::auto-button");
     app.set_wb_presets_shown(true);
     assert_eq!(shown(&app), [1; 6]);
     for _ in 0..3 {
@@ -3174,6 +3178,19 @@ fn each_white_balance_preset_has_its_icon_beside_it() {
     };
     for theme in ["Charcoal", "Light"] {
         app.global::<crate::Theme>().set_name(theme.into());
+        // The Auto button scrolled to the panel view's middle:
+        // Negative above its section pushes it out of the first
+        // view, the menu is the button's and unbuilt with its
+        // section, and the menu opens below the button, so it
+        // needs room under it in the window for the snapshot.
+        let (at, size) = crate::testing::by_id(&app, "WhiteBalanceSection::auto-button");
+        let view = ElementHandle::find_by_element_id(&app, "App::panel-view")
+            .next()
+            .expect("the panel's view");
+        let (view_at, view_size) = (view.absolute_position(), view.size());
+        let middle = view_at.y + view_size.height / 2.0;
+        app.set_panel_scroll(app.get_panel_scroll() - ((at.y + size.height / 2.0) - middle));
+        crate::testing::settle(&app);
         app.set_wb_presets_shown(true);
         let ink = inks(&app);
         assert_eq!(ink.len(), 6, "{theme}: the presets' six");
@@ -3749,6 +3766,10 @@ fn a_pictures_white_balance_is_an_offset_from_its_own_white() {
     };
     wait();
     assert!(app.get_picture_open());
+    // The temperature slider scrolled into view: Negative above
+    // its section pushes it out of the first view, and the panel
+    // builds only what is in view.
+    crate::testing::by_id(&app, "WhiteBalanceSection::temperature-slider");
     let temperature_says = || {
         crate::testing::all_by_id(&app, "WhiteBalanceSection::temperature-slider")
             .first()

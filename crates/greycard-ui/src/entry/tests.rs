@@ -588,7 +588,6 @@ fn midtones_sits_between_highlights_and_shadows_and_is_one_step() {
         .set_size(slint::LogicalSize::new(1500.0, 950.0));
     let (state, _worker) = testing::state_for(&app, testing::folder(1));
     app.invoke_select(0);
-    // The Light section in the first view.
     app.set_collapsed_wb(true);
     {
         let (state, app_weak) = (state.clone(), app.as_weak());
@@ -603,6 +602,11 @@ fn midtones_sits_between_highlights_and_shadows_and_is_one_step() {
         slint::platform::update_timers_and_animations();
     };
     settle();
+    // The Light section scrolled into view, by its shadows
+    // slider, so highlights and midtones above it are in view
+    // too: Negative above the section pushes it out of the
+    // first view, and the panel builds only what is in view.
+    testing::by_id(&app, "LightSection::shadows-slider");
     let sliders = slider_values(&app);
     let row = |id: &str| {
         let rows: Vec<_> = sliders.iter().filter(|s| s.0 == id).collect();
@@ -733,6 +737,29 @@ fn a_slider_reached_by_a_key_is_scrolled_into_view() {
     app.set_collapsed_wb(true);
     settle();
     let (top, bottom) = panel_view(&app);
+    // The exposure near the view's foot: Negative pushed Light
+    // down the panel, and the scroll that finds the exposure
+    // leaves it mid-view, so the walk would go many sliders
+    // down before the panel first scrolls, with the white
+    // balance's header long out of view above the slider it
+    // reaches. Staged at the foot, the walk scrolls on its
+    // second step and that header is still in view for the
+    // click below. Scrolling up to it after the walk would
+    // take the focused slider out of view and the keys with
+    // it. Two steps, not one: a slider is 28 px, so staged
+    // with its foot 48 px above the view's, the first step
+    // stays in view and the second scrolls, and the comma
+    // walk back leaves the exposure's foot 64 px above the
+    // view's, clear of the wheel's place 40 px above it
+    // below. One step would leave the exposure over that
+    // place, and a wheel over the focused slider moves the
+    // slider instead of the panel.
+    let exposure = slider_values(&app)
+        .into_iter()
+        .find(|s| s.0 == EXPOSURE)
+        .expect("the exposure's slider");
+    app.set_panel_scroll(app.get_panel_scroll() + ((bottom - 48.0) - (exposure.2 + exposure.3)));
+    settle();
     let start = app.get_panel_scroll();
     let mut steps = 0;
     while steps < 30 && app.get_panel_scroll() >= start {
@@ -837,13 +864,13 @@ fn period_keeps_the_keys_down_to_the_vignettes_amount() {
             });
         ElementHandle::find_by_element_id(&app, id).next()
     };
-    // The light section brought to the view's top, its body built.
+    // The light section scrolled into view and brought to the
+    // view's top, its body built: Negative above it pushes it
+    // out of the first view.
     app.set_collapsed_light(false);
-    let light = ElementHandle::find_by_element_type_name(&app, "LightSection")
-        .next()
-        .expect("the light section");
+    let (light, _) = crate::testing::header(&app, "LightSection");
     let (top, _) = panel_view(&app);
-    app.set_panel_scroll(app.get_panel_scroll() - (light.absolute_position().y - top));
+    app.set_panel_scroll(app.get_panel_scroll() - (light.y - top));
     frames(60);
     let exposure = find("LightSection::exposure").expect("the exposure's slider");
     let (at, size) = (exposure.absolute_position(), exposure.size());

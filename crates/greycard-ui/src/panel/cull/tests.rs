@@ -5531,6 +5531,10 @@ fn d_goes_straight_to_develop_from_cull_library_and_the_lightbox() {
 #[test]
 fn the_cull_and_develop_switch_changes_the_picture_and_the_panel() {
     let (app, state, _worker) = modes_window();
+    // The edit panel's exposure scrolled into view: Negative
+    // above Light pushes it out of the first view, and the panel
+    // builds only what is in view.
+    crate::testing::by_id(&app, "LightSection::exposure");
     assert_eq!(crate::testing::count_id(&app, "LightSection::exposure"), 1);
     crate::testing::open_loupe(&app);
     assert_eq!(seen(&app, &state), Seen::CullCamera);

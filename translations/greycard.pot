@@ -1548,6 +1548,86 @@ msgstr ""
 msgid "Demosaic"
 msgstr ""
 
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "NEGATIVE"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Film type"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Base: {}"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Sample film base"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Base red"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Base green"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Base blue"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Balance red"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Balance green"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Balance blue"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Color negative"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Black and white negative"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Slide"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "A slide is shown as it is."
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Film base not sampled, so color is approximate."
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Film base not sampled, so tones are approximate."
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Plus brightens that channel in the positive."
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Auto black and white points"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Use this base for the roll"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Raw scans and 16-bit TIFFs only."
+msgstr ""
+
 #. Spoken: a filter chip that hides its matches
 #: crates/greycard-slint/ui/panel/filter.slint
 msgid "excluded"
@@ -3513,6 +3593,10 @@ msgstr ""
 
 #: crates/greycard-ui/src/carry.rs
 msgid "Black and white"
+msgstr ""
+
+#: crates/greycard-ui/src/carry.rs
+msgid "Negative"
 msgstr ""
 
 #: crates/greycard-ui/src/carry.rs
@@ -8523,6 +8607,10 @@ msgid "defringe"
 msgstr ""
 
 #: crates/greycard-ui/src/panel/viewport.rs
+msgid "negative"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/viewport.rs
 msgid "color mixer"
 msgstr ""
 
@@ -8541,6 +8629,10 @@ msgstr ""
 #: crates/greycard-ui/src/panel/viewport.rs
 msgid ""
 "defringe is off while picking; zoom to 1:1 and click a fringe; Esc to finish"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/viewport.rs
+msgid "click clear unexposed film; Esc to finish"
 msgstr ""
 
 #: crates/greycard-ui/src/panel/viewport.rs

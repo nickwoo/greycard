@@ -43,6 +43,12 @@ fn moved() -> Edit {
     e.curves.rgb = vec![[0.0, 0.1], [1.0, 1.0]];
     e.mixer.hue[0] = 0.2;
     e.bw.enabled = !e.bw.enabled;
+    e.negative.enabled = true;
+    e.negative.base = [0.7, 0.4, 0.25];
+    e.negative.base_source = greycard_edit::BaseSource::Sampled;
+    e.negative.exposure = 0.5;
+    e.negative.balance = [0.2, 0.0, -0.1];
+    e.negative.auto_black_white = false;
     e.grading.balance = -0.3;
     e.tint.amount = 0.25;
     e.detail.texture = 0.3;
@@ -323,6 +329,23 @@ fn light_resets_through_its_header() {
     let mut expect = edit.clone();
     expect.light = Default::default();
     resets_through_the_window(&app, &state, "LightSection", "light", &expect);
+}
+
+#[test]
+fn negative_resets_through_its_header() {
+    let mut edit = Edit::default();
+    edit.negative.enabled = true;
+    edit.negative.base = [0.7, 0.4, 0.25];
+    edit.negative.base_source = greycard_edit::BaseSource::Sampled;
+    edit.negative.exposure = 0.5;
+    edit.negative.balance = [0.2, 0.0, -0.1];
+    edit.negative.black = [0.05; 3];
+    edit.negative.white = [1.9; 3];
+    edit.negative.auto_black_white = false;
+    let (app, state) = open_with(edit.clone());
+    let mut expect = edit.clone();
+    expect.negative = Default::default();
+    resets_through_the_window(&app, &state, "NegativeSection", "negative", &expect);
 }
 
 #[test]

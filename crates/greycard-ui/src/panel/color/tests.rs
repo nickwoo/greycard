@@ -385,11 +385,10 @@ fn shift_holds_a_wheels_hue_and_ctrl_its_strength() {
     );
     assert_eq!(app.get_wheel_hand(), 0, "the wheel pressed is in hand");
 
-    let ring =
-        i_slint_backend_testing::ElementHandle::find_by_element_id(&app, "TintSection::ring")
-            .next()
-            .expect("the tint ring is on screen");
-    let (at, size) = (ring.absolute_position(), ring.size());
+    // The tint ring scrolled into view: with Negative above
+    // grading, tint is below the view the grading wheel was
+    // scrolled into.
+    let (at, size) = testing::by_id(&app, "TintSection::ring");
     let (x, y) = (at.x + size.width / 2.0, at.y + size.height / 2.0);
     check(
         &[
@@ -818,11 +817,10 @@ fn a_key_held_mid_drag_holds_the_wheel_from_there() {
     });
     assert_eq!(app.get_wheel_hand(), 0);
 
-    let ring =
-        i_slint_backend_testing::ElementHandle::find_by_element_id(&app, "TintSection::ring")
-            .next()
-            .expect("the tint ring is on screen");
-    let (pos, size) = (ring.absolute_position(), ring.size());
+    // The tint ring scrolled into view: with Negative above
+    // grading, tint is below the view the grading wheel was
+    // scrolled into.
+    let (pos, size) = testing::by_id(&app, "TintSection::ring");
     check(
         (pos.x + size.width / 2.0, pos.y + size.height / 2.0),
         &|| (app.get_tint_hue(), app.get_tint_amount()),
